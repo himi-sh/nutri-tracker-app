@@ -4,9 +4,10 @@ import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { findNearbyStores, searchStoresInMapsUrl, storeKeyFor } from '@/lib/api/osm';
+import { chainHasProducts } from '@/lib/api/openFoodFacts';
 import { getJSON, setJSON } from '@/lib/kv';
 import { combineDiets } from '@/lib/diets';
-import { regionAt } from '@/lib/regions';
+import { REGIONS, regionAt } from '@/lib/regions';
 import type { Store } from '@/lib/types';
 import { useApp } from '@/state/AppContext';
 import { Button, Card, Chip, Loading, Muted, Screen, styles as ui } from '@/components/ui';
@@ -84,7 +85,7 @@ async function lookup(radius: Radius): Promise<Result> {
 }
 
 export default function Shop() {
-  const { profile, setRegion } = useApp();
+  const { profile, region, setRegion } = useApp();
   const [radius, setRadius] = useState<Radius>('3000');
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(true);
@@ -129,8 +130,28 @@ export default function Shop() {
   const diet = combineDiets(profile?.diets ?? ['balanced']);
   const fresh = result && (result.kind === 'ok' || result.kind === 'busy') ? result.stores : null;
   const stores = loading ? (fresh ?? saved) : fresh;
-  const chains = stores?.filter((s) => storeKeyFor(s)) ?? [];
-  const others = stores?.filter((s) => !storeKeyFor(s)) ?? [];
+  // Which nearby chains have their own products in Open Food Facts for this country.
+  // Until a check answers, a known chain stays in the first section.
+  const [hasList, setHasList] = useState<Record<string, boolean>>({});
+  const chainKeys = [...new Set((stores ?? []).map(storeKeyFor).filter((k): k is string => !!k))].sort().join(',');
+  useEffect(() => {
+    if (!chainKeys) return;
+    let live = true;
+    for (const key of chainKeys.split(',')) {
+      chainHasProducts(key, region)
+        .then((has) => live && setHasList((prev) => ({ ...prev, [`${key}|${region}`]: has })))
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [chainKeys, region]);
+  const withList = (st: Store) => {
+    const key = storeKeyFor(st);
+    return !!key && hasList[`${key}|${region}`] !== false;
+  };
+  const chains = stores?.filter(withList) ?? [];
+  const others = stores?.filter((st) => !withList(st)) ?? [];
 
   return (
     <Screen>
@@ -225,6 +246,9 @@ export default function Shop() {
       {others.length > 0 ? (
         <>
           <Text style={s.section}>Other shops nearby</Text>
+          <Muted style={{ marginLeft: 4, marginBottom: 6 }}>
+            No product list for these yet, so we show matching products sold across {REGIONS[region].label}.
+          </Muted>
           <Card style={s.list}>{others.map((st) => <StoreRow key={st.id} store={st} />)}</Card>
         </>
       ) : null}

@@ -53,6 +53,11 @@ export async function mealsByIngredient(ingredient: string): Promise<MealSummary
   return data.meals ?? [];
 }
 
+export async function mealsByArea(area: string): Promise<MealSummary[]> {
+  const data = await cached<{ meals: MealSummary[] | null }>(`filter.php?a=${encodeURIComponent(area)}`);
+  return data.meals ?? [];
+}
+
 export async function mealsByCategory(category: string): Promise<MealSummary[]> {
   const data = await cached<{ meals: MealSummary[] | null }>(`filter.php?c=${encodeURIComponent(category)}`);
   return data.meals ?? [];
@@ -142,18 +147,25 @@ export function formatMinutes(min: number): string {
 export interface RecipeResult extends MealSummary {
   /** Basket ingredients this recipe uses. */
   matches: string[];
+  /** The recipe is from the local cuisine (see `area` in findRecipes). */
+  local?: boolean;
 }
 
 /**
  * Recipes for the given ingredients and/or meal category, filtered by diet.
- * Recipes using more of the ingredients come first.
+ * Recipes using more of the ingredients come first, then dishes from the local cuisine (`area`).
+ * With `area.only`, only local dishes are returned.
  */
 export async function findRecipes(
   ingredients: string[],
   category: string | null,
   diet: Pick<DietDef, 'allowedRecipeCategories' | 'excludedRecipeCategories'>,
+  area?: { name: string; only: boolean },
 ): Promise<RecipeResult[] | null> {
-  if (ingredients.length === 0 && !category) return null;
+  if (ingredients.length === 0 && !category && !area?.only) return null;
+  // Local dishes only change the order, unless filtering by them: then a failed lookup is an error.
+  const areaMeals = !area ? [] : area.only ? await mealsByArea(area.name) : await mealsByArea(area.name).catch(() => []);
+  const localIds = new Set(areaMeals.map((m) => m.idMeal));
 
   let list: RecipeResult[];
   if (ingredients.length > 0) {
@@ -172,8 +184,10 @@ export async function findRecipes(
       list = list.filter((m) => inCat.has(m.idMeal));
     }
   } else {
-    list = (await mealsByCategory(category!)).map((m) => ({ ...m, matches: [] }));
+    const base = category ? await mealsByCategory(category) : areaMeals;
+    list = base.map((m) => ({ ...m, matches: [] }));
   }
+  if (area?.only) list = list.filter((m) => localIds.has(m.idMeal));
 
   if (diet.allowedRecipeCategories) {
     const allowed = await Promise.all(diet.allowedRecipeCategories.map(mealsByCategory));
@@ -185,7 +199,11 @@ export async function findRecipes(
     list = list.filter((m) => !ids.has(m.idMeal));
   }
 
-  list.sort((a, b) => b.matches.length - a.matches.length || a.strMeal.localeCompare(b.strMeal));
+  list = list.map((m) => ({ ...m, local: localIds.has(m.idMeal) }));
+  list.sort(
+    (a, b) =>
+      b.matches.length - a.matches.length || Number(!!b.local) - Number(!!a.local) || a.strMeal.localeCompare(b.strMeal),
+  );
   return list.slice(0, 60);
 }
 

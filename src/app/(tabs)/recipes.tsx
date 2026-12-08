@@ -15,6 +15,7 @@ import {
 import { recipeNutrition } from '@/lib/customRecipes';
 import { useToast } from '@/lib/useToast';
 import { combineDiets, isBalancedOnly } from '@/lib/diets';
+import { REGIONS } from '@/lib/regions';
 import { uid } from '@/lib/dates';
 import { useAsync } from '@/lib/useAsync';
 import { Button, Card, Chip, ErrorBox, Fab, Loading, Muted, Screen, Toast, styles as ui } from '@/components/ui';
@@ -92,7 +93,10 @@ function MyRecipes() {
 }
 
 function Ideas() {
-  const { profile, basket, favorites, addToBasket, removeFromBasket, clearBasket } = useApp();
+  const { profile, basket, favorites, addToBasket, removeFromBasket, clearBasket, region } = useApp();
+  const local = REGIONS[region];
+  // Only dishes from the local cuisine (e.g. Indian); combines with the meal type.
+  const [localOnly, setLocalOnly] = useState(false);
   const [toast, showToast] = useToast();
   const dietIds = profile?.diets;
   const diet = useMemo(() => combineDiets(dietIds ?? ['balanced']), [dietIds]);
@@ -113,7 +117,7 @@ function Ideas() {
   // With nothing chosen yet, start with breakfast ideas so the screen is never empty.
   const fallback = categories.find((c) => c.name === 'Breakfast')?.name ?? categories[0]?.name ?? null;
   const picked = categories.some((c) => c.name === selected) ? selected : null;
-  const category = picked ?? (basket.length === 0 ? fallback : null);
+  const category = picked ?? (basket.length === 0 && !localOnly ? fallback : null);
 
   useEffect(() => {
     allIngredients().then(setIngredients).catch(() => {});
@@ -121,8 +125,8 @@ function Ideas() {
 
   const basketIngredients = basket.map((b) => b.ingredient);
   const recipes = useAsync(
-    () => findRecipes(basketIngredients, category, diet),
-    JSON.stringify([basketIngredients, category, diet.ids]),
+    () => findRecipes(basketIngredients, category, diet, { name: local.mealArea, only: localOnly }),
+    JSON.stringify([basketIngredients, category, diet.ids, local.mealArea, localOnly]),
   );
 
   const suggestions = useMemo(() => {
@@ -198,13 +202,14 @@ function Ideas() {
 
       {/* Meal categories */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }} contentContainerStyle={{ paddingRight: 8 }}>
+        <Chip label={`${local.flag} ${local.cuisine}`} selected={localOnly} onPress={() => setLocalOnly((v) => !v)} />
         {basket.length > 0 ? <Chip label="Any meal" selected={category === null} onPress={() => setSelected(null)} /> : null}
         {categories.map((c) => (
           <Chip
             key={c.name}
             label={`${c.icon} ${c.name}`}
             selected={category === c.name}
-            onPress={() => setSelected(c.name === picked && basket.length > 0 ? null : c.name)}
+            onPress={() => setSelected(c.name === picked && (basket.length > 0 || localOnly) ? null : c.name)}
           />
         ))}
       </ScrollView>
@@ -216,7 +221,9 @@ function Ideas() {
       {recipes.loading ? <Loading text="Finding recipes…" /> : null}
       {!recipes.loading && results?.length === 0 ? (
         <Muted style={{ textAlign: 'center', marginTop: 16 }}>
-          No recipes match all of this. Remove an ingredient or pick another meal type.
+          {localOnly
+            ? `No ${local.cuisine} recipes match all of this. Tap ${local.cuisine} again to see dishes from everywhere.`
+            : 'No recipes match all of this. Remove an ingredient or pick another meal type.'}
         </Muted>
       ) : null}
 
@@ -224,7 +231,7 @@ function Ideas() {
         <>
           <View style={s.grid}>
             {results.map((r) => (
-              <RecipeCard key={r.idMeal} recipe={r} total={basket.length} />
+              <RecipeCard key={r.idMeal} recipe={r} total={basket.length} flag={local.flag} />
             ))}
           </View>
           <Muted style={{ textAlign: 'center', marginTop: 8 }}>Recipes from TheMealDB</Muted>
@@ -234,7 +241,7 @@ function Ideas() {
   );
 }
 
-function RecipeCard({ recipe, total }: { recipe: RecipeResult; total: number }) {
+function RecipeCard({ recipe, total, flag }: { recipe: RecipeResult; total: number; flag: string }) {
   // Details load lazily (cached, max 4 at a time) to estimate the cooking time.
   const detail = useAsync(() => mealById(recipe.idMeal), recipe.idMeal);
   const time = detail.data ? estimateTime(detail.data) : null;
@@ -250,6 +257,11 @@ function RecipeCard({ recipe, total }: { recipe: RecipeResult; total: number }) 
           <Text style={s.matchText}>
             Uses {recipe.matches.length} of {total}
           </Text>
+        </View>
+      ) : null}
+      {recipe.local ? (
+        <View style={s.flag} accessibilityLabel="Local dish">
+          <Text>{flag}</Text>
         </View>
       ) : null}
       <View style={s.titleBox}>
@@ -302,6 +314,15 @@ const s = StyleSheet.create({
     paddingVertical: 3,
   },
   matchText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  flag: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
   titleBox: { padding: 10, height: 82 },
   time: { color: colors.muted, fontSize: 12, marginTop: 'auto' },
   title: { fontFamily: fonts.displayMedium, fontSize: 15, lineHeight: 20, color: colors.text },

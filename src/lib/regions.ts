@@ -6,6 +6,10 @@ export interface Region {
   id: RegionId;
   label: string;
   flag: string;
+  /** Adjective for the local cuisine, e.g. "Indian". */
+  cuisine: string;
+  /** TheMealDB area for local dishes (`filter.php?a=`). TheMealDB uses country names here. */
+  mealArea: string;
   /** Example shops, shown when choosing the country. */
   hint: string;
   /** IANA time zones used to guess the country without location access. */
@@ -21,6 +25,8 @@ export const REGIONS: Record<RegionId, Region> = {
     id: 'at',
     label: 'Austria',
     flag: '🇦🇹',
+    cuisine: 'Austrian',
+    mealArea: 'Austria',
     hint: 'Billa, Spar, Hofer, Lidl, Penny…',
     timeZones: ['Europe/Vienna'],
     offCountry: 'en:austria',
@@ -30,6 +36,8 @@ export const REGIONS: Record<RegionId, Region> = {
     id: 'in',
     label: 'India',
     flag: '🇮🇳',
+    cuisine: 'Indian',
+    mealArea: 'India',
     hint: 'DMart, Reliance, More, Spencer’s, local kirana shops…',
     timeZones: ['Asia/Kolkata', 'Asia/Calcutta'],
     offCountry: 'en:india',

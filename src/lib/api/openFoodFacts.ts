@@ -95,6 +95,25 @@ export async function searchFoods(term: string, region: RegionId): Promise<Food[
   return [...local, ...global.filter((f) => !ids.has(f.id))];
 }
 
+const chainChecks = new Map<string, Promise<boolean>>();
+
+/**
+ * Whether Open Food Facts lists any products for a chain in the country, i.e. whether the store
+ * screen can show the chain's own products instead of country-wide ones. Cached per session.
+ */
+export function chainHasProducts(storeKey: string, region: RegionId): Promise<boolean> {
+  const key = `${storeKey}|${region}`;
+  let check = chainChecks.get(key);
+  if (!check) {
+    const params = new URLSearchParams({ q: `stores:${storeKey} ${countryQ(region)}`, page_size: '1', fields: 'code' });
+    check = fetchJson<SearchResponse>(`${SEARCH_URL}?${params}`).then((d) => (d.count ?? 0) > 0);
+    // Don't cache failures, so the next visit tries again.
+    check.catch(() => chainChecks.delete(key));
+    chainChecks.set(key, check);
+  }
+  return check;
+}
+
 export async function getProductByBarcode(code: string): Promise<Food | null> {
   const data = await fetchJson<{ status: number; product?: OffProduct }>(
     `${PRODUCT_URL}/${encodeURIComponent(code)}?fields=${FIELDS}`,
