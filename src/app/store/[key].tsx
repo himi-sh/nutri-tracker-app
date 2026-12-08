@@ -6,6 +6,7 @@ import { allIngredients, matchIngredient } from '@/lib/api/mealdb';
 import { directionsUrl } from '@/lib/api/osm';
 import { putFood } from '@/lib/foodCache';
 import { combineDiets } from '@/lib/diets';
+import { REGIONS, regionAt } from '@/lib/regions';
 import { uid } from '@/lib/dates';
 import { useAsync } from '@/lib/useAsync';
 import { useToast } from '@/lib/useToast';
@@ -18,11 +19,16 @@ import { colors, fonts } from '@/components/theme';
 
 export default function StoreProducts() {
   const p = useLocalSearchParams<{ key: string; name: string; lat: string; lon: string; address?: string; hours?: string }>();
-  const { profile, basket, addToBasket } = useApp();
+  const { profile, basket, addToBasket, region: appRegion } = useApp();
   const [toast, showToast] = useToast();
   const diet = combineDiets(profile?.diets ?? ['balanced']);
   const storeKey = p.key === 'any' ? undefined : p.key;
-  const products = useAsync(() => productsForStore(storeKey, diet.ids), `${storeKey}|${diet.ids.join(',')}`);
+  // The store's own position decides the country; the app setting covers stores outside known regions.
+  const region = regionAt(Number(p.lat), Number(p.lon)) ?? appRegion;
+  const products = useAsync(
+    () => productsForStore(storeKey, diet.ids, region),
+    `${storeKey}|${diet.ids.join(',')}|${region}`,
+  );
   const foods = products.data?.foods;
   const storeOnly = products.data?.storeOnly ?? true;
   const inBasket = new Set(basket.map((b) => b.name));
@@ -69,7 +75,7 @@ export default function StoreProducts() {
       <Text style={s.section}>Good for your {diet.label.toLowerCase()} diet</Text>
       <Muted style={{ marginBottom: 8, marginLeft: 4 }}>
         {foods && !storeOnly
-          ? 'No product list for this shop yet, so these are matching products sold across Austria.'
+          ? `No product list for this shop yet, so these are matching products sold across ${REGIONS[region].label}.`
           : 'Values per 100 g. Tap a product to log it, or Cook to find recipes with it.'}
       </Muted>
 

@@ -6,6 +6,7 @@ import {
   ActivitySection,
   bodyError,
   BodySection,
+  CountrySection,
   DietSection,
   draftToProfile,
   goalError,
@@ -26,7 +27,7 @@ export default function ProfileScreen() {
 }
 
 function ProfileEditor({ profile }: { profile: Profile }) {
-  const { saveProfile } = useApp();
+  const { saveProfile, region, setRegion } = useApp();
   const [draft, setDraft] = useDraft(profile);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +88,12 @@ function ProfileEditor({ profile }: { profile: Profile }) {
       </Section>
       <Section title="Diet">
         <DietSection draft={draft} set={set} />
+      </Section>
+      <Section title="Country">
+        <Muted style={{ marginBottom: 8 }}>
+          Used to find local products and supermarkets. The Shop tab updates it from your location.
+        </Muted>
+        <CountrySection value={region} onChange={setRegion} />
       </Section>
       <Muted style={{ textAlign: 'center' }}>Estimates for healthy adults, not medical advice.</Muted>
     </Screen>

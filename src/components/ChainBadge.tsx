@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from './theme';
 
-// Recognisable colours for Austrian supermarket chains (used only as a visual hint).
+// Recognisable colours for supermarket chains (used only as a visual hint).
 const CHAIN_COLORS: Record<string, { bg: string; fg: string }> = {
   billa: { bg: '#FFE500', fg: '#E3000F' },
   spar: { bg: '#00843D', fg: '#FFFFFF' },
@@ -11,6 +11,15 @@ const CHAIN_COLORS: Record<string, { bg: string; fg: string }> = {
   mpreis: { bg: '#E30613', fg: '#FFFFFF' },
   unimarkt: { bg: '#E2001A', fg: '#FFFFFF' },
   dm: { bg: '#002878', fg: '#FFFFFF' },
+  // India
+  dmart: { bg: '#00703C', fg: '#FFFFFF' },
+  'reliance-fresh': { bg: '#E31E24', fg: '#FFFFFF' },
+  spencers: { bg: '#E2231A', fg: '#FFFFFF' },
+  more: { bg: '#F47920', fg: '#FFFFFF' },
+  'star-bazaar': { bg: '#0B2F6B', fg: '#FFFFFF' },
+  'nature-s-basket': { bg: '#5C8A2E', fg: '#FFFFFF' },
+  ratnadeep: { bg: '#C8102E', fg: '#FFFFFF' },
+  lulu: { bg: '#00843D', fg: '#FFFFFF' },
 };
 
 export function ChainBadge({ name, chain, size = 44 }: { name: string; chain?: string; size?: number }) {

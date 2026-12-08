@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import type { Activity, DietId, Goal, Profile, Sex } from '@/lib/types';
 import { ACTIVITY_LABELS } from '@/lib/nutrition';
 import { combineDiets, DIET_LIST } from '@/lib/diets';
+import { REGION_IDS, REGIONS, type RegionId } from '@/lib/regions';
 import { Field, OptionCard, Segmented, styles } from './ui';
 
 export const GOAL_OPTIONS: { value: Goal; title: string; hint: string; icon: string }[] = [
@@ -146,6 +147,24 @@ export function GoalSection({ draft, set }: SectionProps) {
           placeholder={draft.goal === 'lose' ? 'e.g. 65' : 'e.g. 75'}
         />
       ) : null}
+    </View>
+  );
+}
+
+/** Country for local products and supermarkets. Not part of the profile draft: it's an app setting. */
+export function CountrySection({ value, onChange }: { value: RegionId; onChange: (r: RegionId) => void }) {
+  return (
+    <View>
+      {REGION_IDS.map((id) => (
+        <OptionCard
+          key={id}
+          icon={REGIONS[id].flag}
+          title={REGIONS[id].label}
+          hint={REGIONS[id].hint}
+          selected={value === id}
+          onPress={() => onChange(id)}
+        />
+      ))}
     </View>
   );
 }

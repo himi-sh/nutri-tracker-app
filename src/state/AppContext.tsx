@@ -3,6 +3,7 @@ import type { CustomRecipe, DietId, Food, LogEntry, Profile, Targets } from '@/l
 import { getJSON, setJSON } from '@/lib/kv';
 import { computeTargets } from '@/lib/nutrition';
 import { uid } from '@/lib/dates';
+import { DEFAULT_REGION, isRegionId, type RegionId } from '@/lib/regions';
 
 export interface BasketItem {
   id: string;
@@ -17,6 +18,9 @@ interface AppState {
   profile: Profile | null;
   targets: Targets | null;
   saveProfile: (p: Profile) => Promise<void>;
+  /** Country used for product search and store lists. */
+  region: RegionId;
+  setRegion: (r: RegionId) => void;
   logs: Record<string, LogEntry[]>;
   loadDay: (date: string) => Promise<LogEntry[]>;
   addEntry: (e: Omit<LogEntry, 'id' | 'createdAt'>) => Promise<void>;
@@ -43,6 +47,7 @@ const K = {
   favorites: 'favorites',
   myRecipes: 'myRecipes',
   basket: 'basket',
+  region: 'region',
   log: (date: string) => `log:${date}`,
 };
 
@@ -73,6 +78,7 @@ function usePersistedList<T>(key: string) {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [region, setRegionState] = useState<RegionId>(DEFAULT_REGION);
   const [logs, setLogs] = useState<Record<string, LogEntry[]>>({});
   const [recentFoods, setRecent, updateRecent] = usePersistedList<Food>(K.recent);
   const [favorites, setFavorites, updateFavorites] = usePersistedList<Food>(K.favorites);
@@ -81,18 +87,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [p, r, f, m, b] = await Promise.all([
+      const [p, r, f, m, b, reg] = await Promise.all([
         getJSON<Profile & { diet?: DietId }>(K.profile).then(migrateProfile),
         getJSON<Food[]>(K.recent),
         getJSON<Food[]>(K.favorites),
         getJSON<CustomRecipe[]>(K.myRecipes),
         getJSON<BasketItem[]>(K.basket),
+        getJSON<string>(K.region),
       ]);
       setProfile(p);
       setRecent(r ?? []);
       setFavorites(f ?? []);
       setMyRecipes(m ?? []);
       setBasket(b ?? []);
+      if (isRegionId(reg)) setRegionState(reg);
       setReady(true);
     })().catch(() => setReady(true));
   }, [setRecent, setFavorites, setMyRecipes, setBasket]);
@@ -102,6 +110,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveProfile = useCallback(async (p: Profile) => {
     setProfile(p);
     await setJSON(K.profile, p);
+  }, []);
+
+  const setRegion = useCallback((r: RegionId) => {
+    setRegionState(r);
+    setJSON(K.region, r).catch(() => {});
   }, []);
 
   const loadDay = useCallback(async (date: string) => {
@@ -135,6 +148,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     profile,
     targets,
     saveProfile,
+    region,
+    setRegion,
     logs,
     loadDay,
     addEntry,

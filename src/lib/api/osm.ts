@@ -10,7 +10,8 @@ const MIRRORS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 
-const SHOP_TYPES = 'supermarket|convenience|health_food|greengrocer|organic|deli|butcher|bakery';
+// `grocery` is deprecated in OSM but widely used for kirana and grocery shops in India.
+const SHOP_TYPES = 'supermarket|convenience|grocery|health_food|greengrocer|organic|deli|butcher|bakery';
 
 interface OsmElement {
   type: string;
@@ -146,11 +147,15 @@ async function nominatimStores(lat: number, lon: number, radiusM: number): Promi
     .sort((a, b) => a.distanceM - b.distanceM);
 }
 
-/** Map an OSM store name/brand to the store keyword used in Open Food Facts. */
+/**
+ * Map an OSM store name/brand to the store keyword used in Open Food Facts (`stores:<key>`).
+ * Keys are not tied to a country: the search adds the country filter separately.
+ */
 const CHAINS: [RegExp, string][] = [
+  // Austria
   [/billa/i, 'billa'],
   [/spar/i, 'spar'], // Spar, Eurospar, Interspar, Spar Gourmet
-  [/hofer|aldi/i, 'hofer'],
+  [/hofer|\baldi\b/i, 'hofer'], // \b so "Haldiram's" doesn't match
   [/lidl/i, 'lidl'],
   [/penny/i, 'penny'],
   [/m-?preis/i, 'mpreis'],
@@ -160,11 +165,24 @@ const CHAINS: [RegExp, string][] = [
   [/\bdm\b/i, 'dm'],
   [/adeg/i, 'adeg'],
   [/nah\s*&\s*frisch/i, 'nah-frisch'],
+  // India
+  [/\bd[\s-]?mart\b/i, 'dmart'], // DMart (Avenue Supermarts)
+  [/reliance|smart\s*bazaar|big\s*bazaar/i, 'reliance-fresh'], // Reliance Fresh/Smart; Big Bazaar became Smart Bazaar
+  [/spencer'?s/i, 'spencers'],
+  [/^more(\s|$)/i, 'more'], // More Supermarket / More Megastore
+  [/star\s*(bazaar|market)/i, 'star-bazaar'],
+  [/nature'?s\s*basket/i, 'nature-s-basket'],
+  [/ratnadeep/i, 'ratnadeep'],
+  [/nilgiris/i, 'nilgiris'],
+  [/heritage\s*fresh/i, 'heritage-fresh'],
+  [/vishal\s*mega\s*mart/i, 'vishal-mega-mart'],
+  [/lulu/i, 'lulu'],
 ];
 
 export function storeKeyFor(store: Pick<Store, 'name' | 'brand'>): string | undefined {
-  const text = `${store.brand ?? ''} ${store.name}`;
-  return CHAINS.find(([re]) => re.test(text))?.[1];
+  // Test brand and name separately so anchored patterns like /^more/ work.
+  const texts = [store.brand, store.name].filter((t): t is string => !!t);
+  return CHAINS.find(([re]) => texts.some((t) => re.test(t)))?.[1];
 }
 
 export function mapsUrl(store: Pick<Store, 'lat' | 'lon' | 'name'>): string {

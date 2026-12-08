@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { findNearbyStores, searchStoresInMapsUrl, storeKeyFor } from '@/lib/api/osm';
 import { getJSON, setJSON } from '@/lib/kv';
 import { combineDiets } from '@/lib/diets';
+import { regionAt } from '@/lib/regions';
 import type { Store } from '@/lib/types';
 import { useApp } from '@/state/AppContext';
 import { Button, Card, Chip, Loading, Muted, Screen, styles as ui } from '@/components/ui';
@@ -83,17 +84,23 @@ async function lookup(radius: Radius): Promise<Result> {
 }
 
 export default function Shop() {
-  const { profile } = useApp();
+  const { profile, setRegion } = useApp();
   const [radius, setRadius] = useState<Radius>('3000');
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(true);
   // Last saved list, shown instantly while a fresh search runs.
   const [saved, setSaved] = useState<Store[] | null>(null);
 
-  const show = useCallback((res: Result) => {
-    setResult(res);
-    setLoading(false);
-  }, []);
+  const show = useCallback(
+    (res: Result) => {
+      setResult(res);
+      setLoading(false);
+      // Follow the user's country, so product search and store lists match where they shop.
+      const here = (res.kind === 'ok' || res.kind === 'busy') && res.coords ? regionAt(res.coords.lat, res.coords.lon) : undefined;
+      if (here) setRegion(here);
+    },
+    [setRegion],
+  );
 
   const reload = (r: Radius) => {
     setLoading(true);

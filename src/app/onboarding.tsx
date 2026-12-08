@@ -6,6 +6,7 @@ import {
   ActivitySection,
   bodyError,
   BodySection,
+  CountrySection,
   DietSection,
   draftToProfile,
   goalError,
@@ -16,6 +17,7 @@ import {
 import { BottomBar, Button, H1, Muted, Screen } from '@/components/ui';
 import { colors } from '@/components/theme';
 import { computeTargets, weeksToTarget } from '@/lib/nutrition';
+import { guessRegion, type RegionId } from '@/lib/regions';
 import { useApp } from '@/state/AppContext';
 
 const STEPS = [
@@ -23,12 +25,14 @@ const STEPS = [
   { title: 'What’s your goal?', subtitle: 'You can change this any time.' },
   { title: 'How active are you?', subtitle: 'Think of a normal week.' },
   { title: 'How do you eat?', subtitle: 'Choose one or more. We’ll suggest products and recipes that fit.' },
+  { title: 'Where do you shop?', subtitle: 'We’ll show products and supermarkets from this country.' },
   { title: 'Your daily plan', subtitle: 'Based on your answers. Everything stays on this phone.' },
 ];
 
 export default function Onboarding() {
-  const { saveProfile } = useApp();
+  const { saveProfile, setRegion } = useApp();
   const [draft, setDraft] = useDraft();
+  const [region, setDraftRegion] = useState<RegionId>(guessRegion);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<Draft>) => {
@@ -40,6 +44,7 @@ export default function Onboarding() {
     const err = step === 0 ? bodyError(draft) : step === 1 ? goalError(draft) : null;
     if (err) return setError(err);
     if (step < STEPS.length - 1) return setStep(step + 1);
+    setRegion(region);
     await saveProfile(draftToProfile(draft));
     router.replace('/');
   };
@@ -73,7 +78,8 @@ export default function Onboarding() {
       {step === 1 ? <GoalSection draft={draft} set={set} /> : null}
       {step === 2 ? <ActivitySection draft={draft} set={set} /> : null}
       {step === 3 ? <DietSection draft={draft} set={set} /> : null}
-      {step === 4 ? <PlanSummary draft={draft} /> : null}
+      {step === 4 ? <CountrySection value={region} onChange={setDraftRegion} /> : null}
+      {step === 5 ? <PlanSummary draft={draft} /> : null}
     </Screen>
     </SafeAreaView>
   );

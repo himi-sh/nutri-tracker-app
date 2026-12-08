@@ -2,6 +2,7 @@
 // Search: https://search.openfoodfacts.org  Product: https://world.openfoodfacts.org/api/v2
 import type { DietId, Food } from '../types';
 import { combineDiets, fitsDiets } from '../diets';
+import { REGIONS, type RegionId } from '../regions';
 import { fetchJson } from './http';
 
 const SEARCH_URL = 'https://search.openfoodfacts.org/search';
@@ -80,13 +81,14 @@ async function search(q: string, pageSize = 30, page = 1): Promise<Food[]> {
     .filter((f): f is Food => !!f && !seen.has(f.id) && !!seen.add(f.id));
 }
 
-const AUSTRIA = 'countries_tags:"en:austria"';
+/** Search filter for products sold in a country. */
+const countryQ = (region: RegionId) => `countries:"${REGIONS[region].offCountry}"`;
 
-/** Free-text food search, preferring products sold in Austria. */
-export async function searchFoods(term: string): Promise<Food[]> {
+/** Free-text food search, preferring products sold in the given country. */
+export async function searchFoods(term: string, region: RegionId): Promise<Food[]> {
   const clean = term.replace(/[:"()]/g, ' ').trim();
   if (!clean) return [];
-  const local = await search(`${clean} ${AUSTRIA}`, 25);
+  const local = await search(`${clean} ${countryQ(region)}`, 25);
   if (local.length >= 8) return local;
   const global = await search(clean, 25);
   const ids = new Set(local.map((f) => f.id));
@@ -104,11 +106,12 @@ export async function getProductByBarcode(code: string): Promise<Food | null> {
 /**
  * Products sold at a store chain that match the diet.
  * `storeOnly` is false when the chain has no products in the database and we fell back to
- * diet-matching products sold anywhere in Austria.
+ * diet-matching products sold anywhere in the country.
  */
 export async function productsForStore(
   storeKey: string | undefined,
   diets: readonly DietId[],
+  region: RegionId,
 ): Promise<{ foods: Food[]; storeOnly: boolean }> {
   // Label filters (vegan/vegetarian) work well server-side. Nutrient range filters
   // miss many products, so for those we fetch the popular products and filter here.
@@ -123,9 +126,9 @@ export async function productsForStore(
       .slice(0, 60);
   };
   if (storeKey) {
-    const foods = await run(`stores:${storeKey} ${AUSTRIA} ${labelQ}`.trim());
+    const foods = await run(`stores:${storeKey} ${countryQ(region)} ${labelQ}`.trim());
     if (foods.length > 0) return { foods, storeOnly: true };
   }
-  const foods = await run(`${AUSTRIA} ${labelQ}`.trim());
+  const foods = await run(`${countryQ(region)} ${labelQ}`.trim());
   return { foods, storeOnly: false };
 }

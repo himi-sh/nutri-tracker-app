@@ -13,7 +13,7 @@ import { colors, fonts } from '@/components/theme';
 
 export default function LogFood() {
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
-  const { profile, recentFoods, favorites } = useApp();
+  const { profile, recentFoods, favorites, region } = useApp();
   const [term, setTerm] = useState('');
   const [online, setOnline] = useState<Food[]>([]);
   const [loading, setLoading] = useState(false);
@@ -38,7 +38,7 @@ export default function LogFood() {
       setLoading(true);
       setFailed(false);
       try {
-        const results = await searchFoods(q);
+        const results = await searchFoods(q, region);
         if (id === requestId.current) setOnline(results);
       } catch {
         if (id === requestId.current) setFailed(true);
@@ -47,7 +47,7 @@ export default function LogFood() {
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [term]);
+  }, [term, region]);
 
   const searching = term.trim().length >= 2;
   const basics = searching ? searchGeneric(term).slice(0, 8) : GENERIC_FOODS.slice(0, 8);
